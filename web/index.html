@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyRAG</title>
+<style>
+  :root {
+    --paper: #f7f5f0;
+    --card: #ffffff;
+    --ink: #1f2328;
+    --ink-2: #57606a;
+    --ink-3: #8c959f;
+    --line: #e3dfd6;
+    --accent: #1b5e8a;
+    --accent-soft: #e6f0f7;
+    --good: #1a7f37;
+    --warn: #9a6700;
+    --bad: #b42318;
+    --bar: #3b7cb3;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #16181c; --card: #1e2127; --ink: #e6e6e6; --ink-2: #a8b0b9; --ink-3: #6e7681;
+      --line: #2d3139; --accent: #6cb0e6; --accent-soft: #1d2f3d; --good: #4ac26b; --warn: #d4a72c;
+      --bad: #f47067; --bar: #6ea8dc;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 24px; padding: 12px 24px;
+    border-bottom: 1px solid var(--line); background: var(--card);
+  }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+  header h1 small { color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    border: 0; background: none; color: var(--ink-2); padding: 6px 12px; border-radius: 6px;
+    font: inherit; cursor: pointer;
+  }
+  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  #health { margin-left: auto; color: var(--ink-3); font-size: 13px; font-family: var(--mono); }
+
+  main { display: grid; grid-template-columns: 260px 1fr 340px; height: calc(100vh - 53px); }
+  main.dash { display: block; overflow: auto; }
+  aside { border-right: 1px solid var(--line); padding: 16px; overflow: auto; }
+  aside.right { border-right: 0; border-left: 1px solid var(--line); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 10px; }
+
+  .doc { padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; background: var(--card);
+         border: 1px solid var(--line); font-size: 13px; position: relative; }
+  .doc b { display: block; word-break: break-all; font-weight: 600; }
+  .doc span { color: var(--ink-3); }
+  .doc .x { position: absolute; right: 6px; top: 4px; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+  .tag.exam { background: #fbefd9; color: var(--warn); }
+  #drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center;
+          color: var(--ink-2); font-size: 13px; cursor: pointer; margin-bottom: 16px; }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+
+  #chat { display: flex; flex-direction: column; min-width: 0; }
+  #log { flex: 1; overflow: auto; padding: 24px max(24px, calc((100% - 760px) / 2)); }
+  .msg { margin-bottom: 22px; }
+  .msg.user { color: var(--ink); font-weight: 600; font-size: 16px; }
+  .msg.bot { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .msg.bot .body { white-space: pre-wrap; }
+  .msg.bot .body sup { color: var(--accent); cursor: pointer; font-weight: 600; }
+  .msg.refused { border-style: dashed; color: var(--ink-2); }
+  .meta { margin-top: 10px; font-size: 12px; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 12px; }
+  .conf { font-weight: 600; }
+  .conf.high { color: var(--good); } .conf.medium { color: var(--warn); } .conf.low, .conf.none { color: var(--bad); }
+  .empty { color: var(--ink-2); max-width: 520px; margin: 60px auto; }
+  .empty li { margin: 6px 0; cursor: pointer; color: var(--accent); }
+
+  form { display: flex; gap: 8px; padding: 14px max(24px, calc((100% - 760px) / 2)); border-top: 1px solid var(--line); background: var(--card); }
+  form input[type=text] { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--paper); color: var(--ink); }
+  form select, form button { padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); font: inherit; background: var(--paper); color: var(--ink); }
+  form button { background: var(--accent); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+  form button:disabled { opacity: .5; }
+
+  .src { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
+  .src.used { border-color: var(--accent); }
+  .src.flash { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .src header { all: unset; display: flex; gap: 8px; align-items: baseline; }
+  .src .n { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+  .src .where { color: var(--ink-2); }
+  .src .sec { color: var(--ink-3); font-size: 12px; margin: 2px 0 6px; }
+  .src p { margin: 0; color: var(--ink-2); white-space: pre-wrap; }
+
+  /* dashboard */
+  .dash-inner { max-width: 1080px; margin: 0 auto; padding: 28px 24px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { font-size: 12px; color: var(--ink-2); }
+  .tile .value { font-size: 26px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .sub { font-size: 12px; color: var(--ink-3); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 20px; position: relative; }
+  .panel h3 { margin: 0 0 4px; font-size: 14px; }
+  .panel .hint { color: var(--ink-3); font-size: 12px; margin-bottom: 12px; }
+  #chart svg { display: block; width: 100%; height: 200px; }
+  #chart .grid { stroke: var(--line); stroke-width: 1; }
+  #chart .axis { fill: var(--ink-3); font-size: 11px; }
+  #chart rect.b { fill: var(--bar); }
+  #chart rect.b.cached { fill: var(--ink-3); opacity: .45; }
+  #chart rect.hit { fill: transparent; cursor: default; }
+  #tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 12px;
+         padding: 6px 8px; border-radius: 6px; display: none; max-width: 280px; z-index: 5; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink-3); font-weight: 500; font-size: 12px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+  th.num { text-align: right; }
+
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; height: auto; }
+    aside { border: 0; }
+    #log { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>StudyRAG <small>ask your syllabus</small></h1>
+  <nav>
+    <button id="tab-chat" class="on">Ask</button>
+    <button id="tab-dash">Usage &amp; cost</button>
+  </nav>
+  <div id="health"></div>
+</header>
+
+<main id="view-chat">
+  <aside>
+    <h2>Your material</h2>
+    <label id="drop">Drop PDFs or notes here<br><small>or click to choose</small>
+      <input id="file" type="file" multiple accept=".pdf,.md,.txt" hidden>
+    </label>
+    <div id="docs"></div>
+  </aside>
+
+  <section id="chat">
+    <div id="log">
+      <div class="empty" id="empty">
+        <p>Ask anything from your notes or past papers. Every answer points to the page it came from, and if the
+        notes don't cover it, it will say so instead of making something up.</p>
+        <p>Try:</p>
+        <ul>
+          <li>What are the four necessary conditions for deadlock?</li>
+          <li>How does the time quantum affect Round Robin?</li>
+          <li>Which past paper questions are about page replacement?</li>
+        </ul>
+      </div>
+    </div>
+    <form id="ask">
+      <input id="q" type="text" placeholder="Ask a question…" autocomplete="off" required>
+      <select id="scope" title="Search in">
+        <option value="">All</option>
+        <option value="notes">Notes only</option>
+        <option value="exam">Past papers only</option>
+      </select>
+      <button id="send">Ask</button>
+    </form>
+  </section>
+
+  <aside class="right">
+    <h2>Sources</h2>
+    <div id="sources"><p style="color:var(--ink-3);font-size:13px">Passages used for the last answer show up here.</p></div>
+  </aside>
+</main>
+
+<main id="view-dash" class="dash" hidden>
+  <div class="dash-inner">
+    <div class="tiles" id="tiles"></div>
+    <div class="panel">
+      <h3>Response time, last 40 questions</h3>
+      <div class="hint">Total time per request in ms. Grey bars were served from cache.</div>
+      <div id="chart"></div>
+      <div id="tip"></div>
+    </div>
+    <div class="panel">
+      <h3>Recent questions</h3>
+      <table id="recent"></table>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let history = [];
+
+// ------------------------------------------------------------ tabs
+$("#tab-chat").onclick = () => show("chat");
+$("#tab-dash").onclick = () => show("dash");
+function show(which) {
+  $("#view-chat").hidden = which !== "chat";
+  $("#view-dash").hidden = which !== "dash";
+  $("#tab-chat").classList.toggle("on", which === "chat");
+  $("#tab-dash").classList.toggle("on", which === "dash");
+  if (which === "dash") loadDash();
+}
+
+// ------------------------------------------------------------ documents
+async function loadHealth() {
+  try {
+    const h = await (await fetch("/health")).json();
+    $("#health").textContent = `${h.chunks} chunks · ${h.llm}`;
+  } catch { $("#health").textContent = "api offline"; }
+}
+
+async function loadDocs() {
+  const docs = await (await fetch("/documents")).json();
+  $("#docs").innerHTML = docs.length ? docs.map(d => `
+    <div class="doc">
+      <button class="x" title="Remove" data-name="${esc(d.source)}">×</button>
+      <b>${esc(d.source)}</b>
+      <span class="tag ${d.doc_type}">${d.doc_type}</span>
+      <span>${d.pages} pages · ${d.chunks} chunks${d.tables ? ` · ${d.tables} tables` : ""}</span>
+    </div>`).join("") : `<p style="color:var(--ink-3);font-size:13px">Nothing indexed yet.</p>`;
+  document.querySelectorAll(".doc .x").forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.name} from the index?`)) return;
+    await fetch(`/documents/${encodeURIComponent(b.dataset.name)}`, {method: "DELETE"});
+    loadDocs(); loadHealth();
+  });
+}
+
+const drop = $("#drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); };
+$("#file").onchange = e => upload(e.target.files);
+
+async function upload(files) {
+  if (!files.length) return;
+  const fd = new FormData();
+  [...files].forEach(f => fd.append("files", f));
+  drop.firstChild.textContent = `Indexing ${files.length} file(s)…`;
+  try {
+    const r = await fetch("/documents", {method: "POST", body: fd});
+    if (!r.ok) alert((await r.json()).detail || "upload failed");
+  } finally {
+    drop.firstChild.textContent = "Drop PDFs or notes here";
+    loadDocs(); loadHealth();
+  }
+}
+
+// ------------------------------------------------------------ asking
+document.querySelectorAll(".empty li").forEach(li => li.onclick = () => { $("#q").value = li.textContent; $("#ask").requestSubmit(); });
+
+$("#ask").onsubmit = async e => {
+  e.preventDefault();
+  const question = $("#q").value.trim();
+  if (!question) return;
+  $("#q").value = "";
+  $("#send").disabled = true;
+  $("#empty")?.remove();
+
+  const log = $("#log");
+  log.insertAdjacentHTML("beforeend", `<div class="msg user">${esc(question)}</div>`);
+  const bot = document.createElement("div");
+  bot.className = "msg bot";
+  bot.innerHTML = `<div class="body"><span style="color:var(--ink-3)">Searching your notes…</span></div>`;
+  log.appendChild(bot);
+  log.scrollTop = log.scrollHeight;
+  const body = bot.querySelector(".body");
+
+  let text = "", started = false;
+  try {
+    const res = await fetch("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question, doc_type: $("#scope").value || null, history}),
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+
+    // read the SSE stream by hand; EventSource can't do POST
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (!line.startsWith("data:")) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === "sources") renderSources(ev.citations, []);
+        else if (ev.type === "token") {
+          if (!started || ev.replace) { text = ""; started = true; }
+          text += ev.text;
+          body.innerHTML = withCites(text);
+          log.scrollTop = log.scrollHeight;
+        } else if (ev.type === "done") finish(bot, body, ev, question);
+        else if (ev.type === "error") throw new Error(ev.message);
+      }
+    }
+  } catch (err) {
+    body.innerHTML = `<span style="color:var(--bad)">Something went wrong: ${esc(err.message)}</span>`;
+  }
+  $("#send").disabled = false;
+  $("#q").focus();
+};
+
+function withCites(t) {
+  return esc(t).replace(/\[(\d+)\]/g, (_, n) => `<sup data-n="${n}">[${n}]</sup>`);
+}
+
+function finish(bot, body, ev, question) {
+  if (ev.error && !ev.answer) {
+    body.innerHTML = `<span style="color:var(--bad)">The model call failed: ${esc(ev.error)}</span>`;
+    return;
+  }
+  body.innerHTML = withCites(ev.answer);
+  if (ev.refused) bot.classList.add("refused");
+  if (ev.citations?.length) renderSources(ev.citations, ev.used_citations.map(c => c.n));
+  const t = ev.timings || {};
+  const bits = [
+    `<span class="conf ${ev.confidence}">confidence: ${ev.confidence}</span>`,
+    ev.cached ? `cached (${esc(ev.cache)})` : `${Math.round(t.total_ms)} ms` + (t.ttft_ms ? ` · first token ${Math.round(t.ttft_ms)} ms` : ""),
+  ];
+  if (!ev.cached && ev.usage?.prompt_tokens) bits.push(`${ev.usage.prompt_tokens + ev.usage.completion_tokens} tokens`);
+  if (ev.cost_usd) bits.push(`$${ev.cost_usd.toFixed(5)}`);
+  if (ev.refused && ev.refusal_reason) bits.push(esc(ev.refusal_reason));
+  bot.insertAdjacentHTML("beforeend", `<div class="meta">${bits.join("")}</div>`);
+  bot.querySelectorAll("sup").forEach(s => s.onclick = () => flashSource(s.dataset.n));
+
+  history.push({role: "user", content: question}, {role: "assistant", content: ev.answer});
+  history = history.slice(-6);
+  loadHealth();
+}
+
+function renderSources(cites, used) {
+  $("#sources").innerHTML = cites.map(c => `
+    <div class="src ${used.includes(c.n) ? "used" : ""}" id="src-${c.n}">
+      <header><span class="n">[${c.n}]</span><span class="where">${esc(c.source)}, ${esc(c.pages)}</span></header>
+      ${c.section ? `<div class="sec">${esc(c.section)}</div>` : ""}
+      <p>${esc(c.snippet)}</p>
+    </div>`).join("");
+}
+
+function flashSource(n) {
+  const el = $(`#src-${n}`);
+  if (!el) return;
+  el.scrollIntoView({behavior: "smooth", block: "center"});
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1200);
+}
+
+// ------------------------------------------------------------ dashboard
+async function loadDash() {
+  const [s, recent] = await Promise.all([(await fetch("/stats")).json(), (await fetch("/stats/recent?limit=40")).json()]);
+  const pct = v => v == null ? "–" : `${Math.round(v * 100)}%`;
+  const ms = v => v == null ? "–" : `${Math.round(v)} ms`;
+  const tiles = s.requests ? [
+    ["Questions (7 days)", s.requests, ""],
+    ["Median response", ms(s.latency_ms.p50), `p95 ${ms(s.latency_ms.p95)}`],
+    ["First token", ms(s.latency_ms.ttft_p50), "median, non-cached"],
+    ["Cache hit rate", pct(s.cache_hit_rate), "exact + semantic"],
+    ["Said \"not in notes\"", pct(s.refusal_rate), `${s.errors} errors`],
+    ["Spend", `$${s.cost_usd.toFixed(4)}`, `${(s.tokens.prompt + s.tokens.completion).toLocaleString()} tokens`],
+  ] : [["Questions", 0, "ask something first"]];
+  $("#tiles").innerHTML = tiles.map(([l, v, sub]) =>
+    `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub}</div></div>`).join("");
+
+  drawChart(recent.slice().reverse());
+
+  $("#recent").innerHTML = `<tr><th>Question</th><th>Confidence</th><th class="num">Retrieve</th><th class="num">Rerank</th>
+    <th class="num">LLM</th><th class="num">Total</th><th class="num">Tokens</th><th class="num">Cost</th></tr>` +
+    recent.map(r => `<tr>
+      <td>${esc(r.question)}${r.cached ? ' <span class="tag">cache</span>' : ""}${r.error ? ' <span class="tag exam">error</span>' : ""}</td>
+      <td class="conf ${r.confidence}">${r.refused ? "refused" : esc(r.confidence)}</td>
+      <td class="num">${fmt(r.retrieve_ms)}</td><td class="num">${fmt(r.rerank_ms)}</td><td class="num">${fmt(r.llm_ms)}</td>
+      <td class="num">${fmt(r.total_ms)}</td><td class="num">${(r.prompt_tokens || 0) + (r.completion_tokens || 0)}</td>
+      <td class="num">${r.cost_usd ? "$" + r.cost_usd.toFixed(5) : "–"}</td></tr>`).join("");
+}
+const fmt = v => v == null ? "–" : Math.round(v);
+
+function drawChart(rows) {
+  const el = $("#chart");
+  if (!rows.length) { el.innerHTML = `<p class="hint">No data yet.</p>`; return; }
+  const W = el.clientWidth || 900, H = 200, L = 44, B = 20, T = 8;
+  const max = Math.max(...rows.map(r => r.total_ms || 0), 1);
+  const nice = niceMax(max);
+  const bw = (W - L) / rows.length;
+  const y = v => T + (H - T - B) * (1 - v / nice);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Response time per request">`;
+  for (const f of [0, .5, 1]) {
+    const v = nice * f;
+    svg += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`;
+    svg += `<text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  rows.forEach((r, i) => {
+    const v = r.total_ms || 0, x = L + i * bw + 1, w = Math.max(2, bw - 2), top = y(v);
+    const h = Math.max(1, H - B - top);
+    // rounded top only: draw a path instead of a rect with rx on all corners
+    const rr = Math.min(4, w / 2, h);
+    svg += `<path class="b${r.cached ? " cached" : ""}" fill="${r.cached ? "var(--ink-3)" : "var(--bar)"}" opacity="${r.cached ? .45 : 1}"
+      d="M${x},${H - B} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + w - rr} Q${x + w},${top} ${x + w},${top + rr} V${H - B} Z"/>`;
+    svg += `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}"/>`;
+  });
+  svg += `</svg>`;
+  el.innerHTML = svg;
+
+  const tip = $("#tip");
+  el.querySelectorAll("rect.hit").forEach(h => {
+    h.onmousemove = e => {
+      const r = rows[+h.dataset.i];
+      tip.innerHTML = `<b>${Math.round(r.total_ms)} ms</b>${r.cached ? " (cache)" : ""}<br>${esc(r.question)}` +
+        (r.cached ? "" : `<br>retrieve ${fmt(r.retrieve_ms)} · rerank ${fmt(r.rerank_ms)} · llm ${fmt(r.llm_ms)}`);
+      const box = el.parentElement.getBoundingClientRect();
+      tip.style.display = "block";
+      tip.style.left = Math.min(e.clientX - box.left + 12, box.width - 290) + "px";
+      tip.style.top = (e.clientY - box.top + 12) + "px";
+    };
+    h.onmouseleave = () => tip.style.display = "none";
+  });
+}
+
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+loadHealth();
+loadDocs();
+</script>
+</body>
+</html>

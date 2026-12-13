@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/index/
+data/index-fast/
+data/uploads/
+data/*.sqlite
+eval/reports/run-*
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

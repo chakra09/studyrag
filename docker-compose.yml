@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - studyrag-data:/app/data/store
+    environment:
+      STUDYRAG_INDEX_DIR: /app/data/store/index
+      STUDYRAG_DB_PATH: /app/data/store/studyrag.sqlite
+      STUDYRAG_DATA_DIR: /app/data/store
+
+  # optional: run a local model instead of using an API key.
+  #   docker compose --profile local up
+  #   docker compose exec ollama ollama pull llama3.2
+  # then set STUDYRAG_LLM_PROVIDER=ollama and STUDYRAG_LLM_BASE_URL=http://ollama:11434/v1 in .env
+  ollama:
+    image: ollama/ollama
+    profiles: ["local"]
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  studyrag-data:
+  ollama:
