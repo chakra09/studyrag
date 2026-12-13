@@ -77,6 +77,8 @@ Python 3.10+.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[ml,dev]"
+# or, for the exact versions it was tested with:
+# pip install -r requirements.lock && pip install -e . --no-deps
 cp .env.example .env          # put a Groq key in, or switch to ollama / extractive
 
 python scripts/make-samples.py   # small OS course sample, only needed once
